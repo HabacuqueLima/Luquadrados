@@ -122,11 +122,38 @@
           hp: tough ? 2 : 1,
           maxHp: tough ? 2 : 1,
           color: COLORS[(r + c + stage - 1) % COLORS.length],
+          iron: Math.random() < 0.10,
+          coin: false,
+          coinSide: Math.random() < 0.5 ? -1 : 1,
+          row: r,
+          col: c,
           alive: true,
           seed: Math.random() * Math.PI * 2
         });
       }
     }
+
+    // Purple coin markers sit on top of some non-metal blocks.
+    for (const b of bricks) {
+      if (!b.iron && Math.random() < 0.12) b.coin = true;
+    }
+  }
+
+  function normalPaddleWidth() {
+    return Math.max(112, 142 - (stage - 1) * 3);
+  }
+
+  function setPaddleWidth(width) {
+    const currentCenter = paddle.x + paddle.w / 2;
+    const targetCenter = paddle.targetX + paddle.w / 2;
+    paddle.w = width;
+    paddle.x = Math.max(0, Math.min(W - paddle.w, currentCenter - paddle.w / 2));
+    paddle.targetX = Math.max(0, Math.min(W - paddle.w, targetCenter - paddle.w / 2));
+  }
+
+  function applyPaddleBoost(duration = 15) {
+    paddleBoost = Math.max(paddleBoost, duration);
+    setPaddleWidth(Math.min(W, Math.round(normalPaddleWidth() * 1.4)));
   }
 
   function resetBall() {
@@ -188,34 +215,86 @@
     stage++;
     drops = [];
     buildBricks();
-    paddle.w = Math.max(112, 142 - (stage - 1) * 3);
+    paddleBoost = 0;
+    setPaddleWidth(normalPaddleWidth());
     resetBall(); updateHud();
     state = 'ready'; showOverlay('clear');
     sound(760, .18, 'sine', .04);
   }
 
+  function shatterBrick(b, x, y, triggerCoin = true, awardPower = true) {
+    if (!b || !b.alive || b.iron) return 0;
+    b.alive = false;
+    b.coin = false;
+    addScore(10 * b.maxHp);
+    burst(x, y, b.color, 9);
+    if (awardPower) dropPower(x, y);
+    sound(370 + Math.random() * 260, .055, 'triangle');
+
+    let destroyed = 1;
+    if (triggerCoin) {
+      // The purple coin clears one adjacent non-iron brick as a one-step chain reaction.
+      const preferred = b.coinSide || 1;
+      const neighbor = [preferred, -preferred]
+        .map(offset => bricks.find(other =>
+          other.alive && !other.iron && other.row === b.row && other.col === b.col + offset
+        ))
+        .find(Boolean);
+      if (neighbor) {
+        const extra = shatterBrick(
+          neighbor,
+          neighbor.x + neighbor.w / 2,
+          neighbor.y + neighbor.h / 2,
+          false,
+          false
+        );
+        destroyed += extra;
+      }
+    }
+    return destroyed;
+  }
+
   function collideBricks() {
+    const contacts = [];
     for (const b of bricks) {
       if (!b.alive) continue;
       const px = Math.max(b.x, Math.min(ball.x, b.x + b.w));
       const py = Math.max(b.y, Math.min(ball.y, b.y + b.h));
       const dx = ball.x - px;
       const dy = ball.y - py;
-      if (dx * dx + dy * dy > ballRadius * ballRadius) continue;
-      if (Math.abs(dx) > Math.abs(dy)) ball.vx *= -1;
-      else ball.vy *= -1;
-      b.hp--;
-      if (b.hp <= 0) {
-        b.alive = false;
-        addScore(10 * b.maxHp);
-        burst(px, py, b.color, 9);
-        dropPower(b.x + b.w / 2, b.y + b.h / 2);
-        sound(370 + Math.random() * 260, .055, 'triangle');
-      } else {
-        addScore(4);
-        sound(240, .05, 'sine');
+      if (dx * dx + dy * dy <= ballRadius * ballRadius) {
+        contacts.push({ brick: b, px, py, dx, dy });
       }
-      return;
+    }
+    if (!contacts.length) return;
+
+    // Use the first contact for the bounce, but resolve every brick touched in this frame.
+    const first = contacts[0];
+    if (Math.abs(first.dx) > Math.abs(first.dy)) ball.vx *= -1;
+    else ball.vy *= -1;
+
+    let destroyedCount = 0;
+    let hitIron = false;
+    for (const contact of contacts) {
+      const b = contact.brick;
+      if (b.iron) {
+        hitIron = true;
+        burst(contact.px, contact.py, '#b8c0c4', 4);
+        continue;
+      }
+      destroyedCount += shatterBrick(
+        b,
+        contact.px,
+        contact.py,
+        true,
+        true
+      );
+    }
+
+    if (hitIron) sound(165, .07, 'square', .025);
+    if (destroyedCount >= 2) {
+      applyPaddleBoost(15);
+      sound(720, .16, 'sine', .04);
     }
   }
 
@@ -250,7 +329,7 @@
       }
       collideBricks();
       if (ball.y - ballRadius > H) loseLife();
-      if (state === 'play' && bricks.every(b => !b.alive)) nextStage();
+      if (state === 'play' && bricks.every(b => !b.alive || b.iron)) nextStage();
     }
 
     if (paddleBoost > 0) paddleBoost -= dt;
@@ -258,16 +337,15 @@
     for (let i = drops.length - 1; i >= 0; i--) {
       const d = drops[i]; d.y += d.vy * dt; d.life -= dt;
       if (d.y + d.size >= paddle.y && d.y - d.size <= paddle.y + paddle.h && d.x >= paddle.x - d.size && d.x <= paddle.x + paddle.w + d.size) {
-        if (d.type === 'wide') { paddleBoost = 9; paddle.w = 190; }
+        if (d.type === 'wide') applyPaddleBoost(9);
         else ballSlow = 7;
         burst(d.x, d.y, d.type === 'wide' ? '#d69a3b' : '#4c8880', 12);
         sound(650, .13, 'sine', .035);
         drops.splice(i, 1);
       } else if (d.y > H + 20 || d.life <= 0) drops.splice(i, 1);
     }
-    if (paddleBoost <= 0 && paddle.w > Math.max(112, 142 - (stage - 1) * 3)) {
-      paddle.w = Math.max(112, 142 - (stage - 1) * 3);
-      paddle.targetX = Math.min(paddle.targetX, W - paddle.w);
+    if (paddleBoost <= 0 && paddle.w > normalPaddleWidth()) {
+      setPaddleWidth(normalPaddleWidth());
     }
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -302,20 +380,78 @@
     for (const b of bricks) {
       if (!b.alive) continue;
       ctx.save();
-      ctx.shadowColor = b.color; ctx.shadowBlur = 10;
-      ctx.fillStyle = b.color; roundRect(b.x, b.y, b.w, b.h, 3); ctx.fill();
+
+      if (b.iron) {
+        ctx.shadowColor = '#aeb8bd';
+        ctx.shadowBlur = 5;
+        ctx.fillStyle = '#737d83';
+        roundRect(b.x, b.y, b.w, b.h, 3);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#d2d8d8';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(b.x + 4, b.y + 4, b.w - 8, b.h - 8);
+        ctx.strokeStyle = 'rgba(17,25,37,.65)';
+        ctx.lineWidth = 2;
+        for (let stripe = 0; stripe < 3; stripe++) {
+          const sx = b.x + 13 + stripe * 22;
+          ctx.beginPath();
+          ctx.moveTo(sx, b.y + 7);
+          ctx.lineTo(sx + 8, b.y + b.h - 7);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#e0e3df';
+        for (const rx of [b.x + 8, b.x + b.w - 8]) {
+          ctx.beginPath();
+          ctx.arc(rx, b.y + 7, 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        continue;
+      }
+
+      ctx.shadowColor = b.color;
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = b.color;
+      roundRect(b.x, b.y, b.w, b.h, 3);
+      ctx.fill();
       ctx.shadowBlur = 0;
-      ctx.strokeStyle = 'rgba(17,25,37,.58)'; ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(17,25,37,.58)';
+      ctx.lineWidth = 1.5;
       ctx.strokeRect(b.x + 5, b.y + 5, b.w - 10, b.h - 10);
-      ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(b.x + 7, b.y + 6, b.w - 14, 2);
+      ctx.fillStyle = 'rgba(255,255,255,.22)';
+      ctx.fillRect(b.x + 7, b.y + 6, b.w - 14, 2);
       if (b.hp > 1) {
-        ctx.strokeStyle = INK; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(b.x + 12, b.y + b.h - 7); ctx.lineTo(b.x + b.w - 12, b.y + b.h - 7); ctx.stroke();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(b.x + 12, b.y + b.h - 7);
+        ctx.lineTo(b.x + b.w - 12, b.y + b.h - 7);
+        ctx.stroke();
+      }
+
+      if (b.coin) {
+        const cx = b.x + b.w - 11;
+        const cy = b.y + 9;
+        ctx.shadowColor = '#a65cff';
+        ctx.shadowBlur = 9;
+        ctx.fillStyle = '#8d43d4';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#efd9ff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = '#f7eaff';
+        ctx.fillRect(cx - 1, cy - 4, 2, 8);
+        ctx.beginPath();
+        ctx.arc(cx, cy, 2, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore();
     }
   }
-
   function drawPaddle() {
     ctx.save();
     ctx.shadowColor = '#e05a43'; ctx.shadowBlur = 13;

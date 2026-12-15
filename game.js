@@ -224,6 +224,7 @@
 
   function shatterBrick(b, x, y, triggerCoin = true, awardPower = true) {
     if (!b || !b.alive || b.iron) return 0;
+    const hasCoin = b.coin;
     b.alive = false;
     b.coin = false;
     addScore(10 * b.maxHp);
@@ -232,7 +233,7 @@
     sound(370 + Math.random() * 260, .055, 'triangle');
 
     let destroyed = 1;
-    if (triggerCoin) {
+    if (triggerCoin && hasCoin) {
       // The purple coin clears one adjacent non-iron brick as a one-step chain reaction.
       const preferred = b.coinSide || 1;
       const neighbor = [preferred, -preferred]

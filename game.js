@@ -75,7 +75,7 @@
     if (type === 'title') {
       eyebrowEl.textContent = 'LUQUADRADOS ARCADE';
       titleEl.textContent = 'LUQUADRADOS';
-      copyEl.textContent = 'Quebre os quadrados. Mantenha a bola em jogo.';
+      copyEl.textContent = 'Cerca de 10% dos blocos são de ferro e não quebram. Moedas roxas destroem um vizinho. Combos de 2+ blocos ampliam a base por 15s.';
       mainButton.textContent = 'COMEÇAR';
       hintEl.textContent = 'SETA ↑ PARA LANÇAR';
     } else if (type === 'pause') {

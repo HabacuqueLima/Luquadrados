@@ -6,44 +6,41 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+  pages: write
+  id-token: write
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Check and prepare source files
+      - name: Check and prepare site files
         run: |
           set -e
           test -s index.html
           test -s style.css
           test -s game.js
-          mkdir -p /tmp/luquadrados-source
-          cp index.html style.css game.js /tmp/luquadrados-source/
+          mkdir -p dist
+          cp index.html style.css game.js dist/
 
-      - name: Publish static game files to gh-pages
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-        run: |
-          set -e
-          mkdir -p /tmp/luquadrados-site
-          cp /tmp/luquadrados-source/index.html /tmp/luquadrados-site/
-          cp /tmp/luquadrados-source/style.css /tmp/luquadrados-site/
-          cp /tmp/luquadrados-source/game.js /tmp/luquadrados-site/
-          cd /tmp/luquadrados-site
-          git init
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add .
-          git commit -m "Deploy LUQUADRADOS"
-          git branch -M gh-pages
-          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git push --force origin gh-pages
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload site artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

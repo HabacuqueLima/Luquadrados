@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e8dfca">
+  <meta name="description" content="LUQUADRADOS — um jogo de quebra-blocos inspirado em gravuras japonesas e arcades clássicos.">
+  <title>LUQUADRADOS — Arcade</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="page">
+    <header class="masthead">
+      <div class="brand-lockup">
+        <span class="brand-mark" aria-hidden="true">重</span>
+        <div>
+          <div class="brand-name">LUQUADRADOS</div>
+          <div class="brand-sub">ARKANOID · ARCADE 001</div>
+        </div>
+      </div>
+      <div class="edition">SERIES Nº 01 <span>●</span> DIGITAL WOODBLOCK</div>
+    </header>
+
+    <section class="game-frame" aria-label="Jogo LUQUADRADOS">
+      <div class="hud">
+        <div class="hud-item"><span class="hud-label">SCORE</span><strong id="score">000000</strong></div>
+        <div class="hud-item"><span class="hud-label">STAGE</span><strong id="level">01</strong></div>
+        <div class="hud-item lives-item"><span class="hud-label">LIVES</span><strong id="lives">● ● ●</strong></div>
+        <div class="hud-item best-item"><span class="hud-label">BEST</span><strong id="best">000000</strong></div>
+        <button id="sound-toggle" class="sound-button" type="button" aria-pressed="true">SOUND: ON</button>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="game" width="960" height="600" aria-label="Área do jogo. Use as setas para mover a base e seta para cima para lançar."></canvas>
+        <div id="overlay" class="overlay">
+          <div class="overlay-card">
+            <div id="eyebrow" class="overlay-eyebrow">LUQUADRADOS ARCADE</div>
+            <h1 id="overlay-title">LUQUADRADOS</h1>
+            <p id="overlay-copy">Quebre os quadrados. Mantenha a bola em jogo.</p>
+            <button id="main-button" type="button">COMEÇAR</button>
+            <div id="overlay-hint" class="overlay-hint">SETAS / A–D / MOUSE</div>
+          </div>
+        </div>
+      </div>
+      <footer class="game-footer">
+        <span>01 — KEEP THE BALL ALIVE</span>
+        <span>東京より · MADE FOR THE ARCADE</span>
+      </footer>
+    </section>
+
+    <section class="controls" aria-label="Controles">
+      <div class="control"><kbd>←</kbd><kbd>→</kbd><span>MOVER</span></div>
+      <div class="control"><kbd>↑</kbd><span>LANÇAR</span></div>
+      <div class="control"><kbd>P</kbd><span>PAUSAR</span></div>
+      <div class="control touch-note"><span>TOQUE / ARRASTE TAMBÉM FUNCIONA</span></div>
+    </section>
+    <div class="bottom-note"><span>LUQUADRADOS</span><span>EVERY LAYER HAS A WEAK POINT.</span></div>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>

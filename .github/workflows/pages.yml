@@ -1,0 +1,48 @@
+name: Publish LUQUADRADOS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Extract game source
+        run: |
+          set -e
+          base64 -d luquadrados-source.zip.b64 > /tmp/luquadrados-source.zip
+          mkdir -p /tmp/luquadrados-source
+          unzip -q /tmp/luquadrados-source.zip -d /tmp/luquadrados-source
+          test -s /tmp/luquadrados-source/index.html
+          test -s /tmp/luquadrados-source/game.js
+          test -s /tmp/luquadrados-source/style.css
+      - name: Publish static game files to gh-pages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -e
+          mkdir -p /tmp/luquadrados-site
+          cp /tmp/luquadrados-source/index.html /tmp/luquadrados-site/
+          cp /tmp/luquadrados-source/style.css /tmp/luquadrados-site/
+          cp /tmp/luquadrados-source/game.js /tmp/luquadrados-site/
+          cd /tmp/luquadrados-site
+          git init
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -m "Deploy LUQUADRADOS"
+          git branch -M gh-pages
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push --force origin gh-pages

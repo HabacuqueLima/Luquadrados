@@ -21,7 +21,7 @@ jobs:
       - name: Extract game source
         run: |
           set -e
-          base64 -d luquadrados-source.zip.b64 > /tmp/luquadrados-source.zip
+          cat luquadrados-source.part00 luquadrados-source.part01 luquadrados-source.part02 luquadrados-source.part03 | base64 -d > /tmp/luquadrados-source.zip
           mkdir -p /tmp/luquadrados-source
           unzip -q /tmp/luquadrados-source.zip -d /tmp/luquadrados-source
           test -s /tmp/luquadrados-source/index.html
